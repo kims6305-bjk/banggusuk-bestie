@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 친구 봇 설정</title>
+<style nonce="__NONCE__">
+:root{--bg:#f4f6f5;--card:#fff;--ink:#1d2624;--sub:#5d6b67;--line:#dbe2df;--main:#0f766e;--on:#fff;--soft:#e3f1ee;--bad:#b42318;--ok:#15803d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131917;--card:#1c2422;--ink:#e8eeec;--sub:#a0afaa;--line:#33403c;--main:#5cc9b8;--on:#0d1f1b;--soft:#20352f;--bad:#ff9b8f;--ok:#7ddc9a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:680px;margin:auto;padding:28px 16px 90px}h1{font-size:25px;margin:0}h2{font-size:19px;margin:0}p{margin:6px 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}.sub{color:var(--sub);font-size:14px}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.num{width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--main);display:grid;place-items:center;font-weight:700;flex:none}.done .num{background:var(--ok);color:var(--card)}
+label{display:block;margin-top:14px;font-weight:600;font-size:15px}label .sub{font-weight:400}
+input,select,textarea{width:100%;font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:5px}textarea{min-height:76px;resize:vertical}input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--main)}input[type=range]{padding:0;accent-color:var(--main)}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:9px 15px;cursor:pointer}button.main{background:var(--main);border-color:var(--main);color:var(--on)}button.chip{font-size:14px;font-weight:400;padding:5px 11px;border-radius:99px}button.red{color:var(--bad)}button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}.item{border-top:1px solid var(--line);padding:14px 0}.item:first-child{border-top:0}.item:last-child{padding-bottom:0}.gap{margin-top:14px}
+code{background:var(--soft);padding:2px 7px;border-radius:6px;user-select:all}a{color:var(--main)}ol{padding-left:22px;margin:8px 0}summary{cursor:pointer;font-weight:600}details{margin-top:16px}section>details{margin:0}
+dialog{width:min(620px,calc(100vw - 24px));max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:22px}dialog::backdrop{background:#0008}
+.say{background:var(--soft);border-radius:12px;padding:10px 14px;white-space:pre-wrap}#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;max-width:calc(100vw - 32px);z-index:9}[hidden]{display:none!important}
+</style></head><body><main>
+<div class="row"><div class="grow"><h1>AI 친구 봇</h1><p class="sub" id="status" role="status">불러오는 중…</p></div><button id="pause" hidden></button></div>
+
+<section id="s1"><div class="row"><span class="num">1</span><h2 class="grow">AI 모델 연결</h2></div>
+<label>사용하는 프로그램<select id="app"><option value="http://127.0.0.1:11434/v1">Ollama</option><option value="http://127.0.0.1:1234/v1">LM Studio</option><option value="">직접 입력</option></select></label>
+<div id="custom" hidden><label>서버 주소<input id="url" placeholder="http://127.0.0.1:8000/v1" spellcheck="false"></label><label>API 키 <span class="sub" id="keynote">필요한 서버만</span><input id="key" type="password" autocomplete="off"></label><p class="sub">인터넷에 있는 서버를 쓰면 대화가 그 회사로 전송돼요.</p></div>
+<label>모델<select id="model"><option value="">먼저 연결을 확인해 주세요</option></select></label><p class="sub" id="aimsg" role="status"></p>
+<div class="row gap"><button id="check">연결 확인</button><button class="main" id="saveai">저장</button></div></section>
+
+<section id="s2"><div class="row"><span class="num">2</span><h2 class="grow">캐릭터</h2><button id="add">+ 새 캐릭터</button></div><div id="chars" class="gap"></div></section>
+
+<section id="s3"><div class="row"><span class="num">3</span><h2 class="grow">대화할 사람</h2></div><div id="people" class="gap"></div></section>
+
+<section><details><summary>내 소개와 기억</summary>
+<label>내 이름 <span class="sub">캐릭터가 부를 이름</span><input id="me" maxlength="20"></label><label>나에 대해 <span class="sub">알려 주고 싶은 것 (선택)</span><textarea id="about" maxlength="500" placeholder="예: 강아지를 키우고 매운 음식을 좋아해요"></textarea></label>
+<label class="row"><input type="checkbox" id="remember">대화하면서 나에 대해 기억하기</label><div class="row gap"><button class="main" id="saveme">저장</button></div>
+<h2 class="gap">기억하는 것</h2><div id="notes"></div></details></section>
+</main>
+
+<dialog id="edit" aria-labelledby="etitle"><h2 id="etitle"></h2>
+<label>이름<input id="f_name" maxlength="20"></label><label>나를 부르는 말 <span class="sub">비우면 내 이름</span><input id="f_calls_user" maxlength="20" placeholder="예: 대장"></label>
+<label>말투<textarea id="f_speech" maxlength="500"></textarea></label><div class="row" id="chips"></div>
+<label>성격<textarea id="f_personality" maxlength="1000" placeholder="예: 장난기가 많지만 힘들 땐 잘 들어 준다"></textarea></label>
+<details><summary>더 자세히</summary><label>나이<input id="f_age" type="number" min="19" max="150"></label><label>하는 일<input id="f_job" maxlength="100"></label><label>좋아하는 것<input id="f_likes" maxlength="300"></label>
+<label>단톡방에서 안 불러도 끼어드는 정도 <span class="sub" id="chance"></span><input id="f_reply_chance" type="range" min="0" max="1" step="0.1"></label>
+<label>말투 예시 <span class="sub">많을수록 말투가 또렷해져요</span></label><div id="exs"></div><button id="addex" class="gap">+ 예시 추가</button></details>
+<div class="gap"><label>저장하기 전에 말 걸어 보기<input id="say" maxlength="500" value="오늘 진짜 피곤하다"></label><div class="row gap"><button id="try">답 들어 보기</button></div><p class="say" id="reply" role="status" hidden></p></div>
+<div class="row gap"><button class="main" id="savechar">저장</button><button data-close>닫기</button><span class="grow"></span><button class="red" id="delchar">캐릭터 삭제</button></div></dialog>
+
+<dialog id="tok" aria-labelledby="ttitle"><h2 id="ttitle"></h2><ol><li>텔레그램에서 <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> 를 열어요 (파란 인증 표시 확인)</li><li><code>/newbot</code> 을 보내요</li><li>봇 이름을 보내요. 예: 나래</li><li>봇 아이디를 보내요. 영어로 쓰고 <code>bot</code> 으로 끝나야 해요</li><li>받은 긴 글자(토큰)를 아래에 붙여 넣어요</li></ol>
+<label>토큰<input id="token" type="password" autocomplete="off" spellcheck="false"></label><p class="sub">토큰은 봇의 비밀번호예요. 이 컴퓨터의 data 폴더에만 저장하고, 텔레그램에 접속할 때만 써요.</p>
+<div class="row gap"><button class="main" id="savetok">연결하기</button><button data-close>닫기</button><span class="grow"></span><button class="red" id="deltok">연결 끊기</button></div></dialog>
+<div id="toast" role="alert" hidden></div>
+
+<script nonce="__NONCE__">
+const KEY="__KEY__",$=i=>document.getElementById(i);let S=null,cur=null,timer;
+function el(t,p={},...kids){const e=document.createElement(t);for(const k in p){if(k==="on")e.onclick=p[k];else if(k==="aria")e.setAttribute("aria-label",p[k]);else e[k]=p[k]}e.append(...kids);return e}
+function toast(m){(document.querySelector("dialog[open]")||document.body).append($("toast"));$("toast").textContent=m;$("toast").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,5000)}
+async function api(n,d={}){let r;try{r=await fetch("/api/"+n,{method:"POST",headers:{"X-Key":KEY},body:JSON.stringify(d)})}catch{throw Error("봇이 꺼져 있어요. 시작 파일을 다시 실행해 주세요.")}const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function run(b,f,done){b.disabled=true;try{await f();if(done)toast(done);await load()}catch(e){toast(e.message)}finally{b.disabled=false}}
+function ai(){return{base_url:$("app").value||$("url").value,key:$("key").value,model:$("model").value,temperature:S.llm.temperature,max_tokens:S.llm.max_tokens}}
+async function models(){const m=S.llm.model;$("aimsg").textContent="확인하는 중…";$("aimsg").className="sub";
+ try{const r=await api("models",ai());$("model").replaceChildren(...r.models.map(x=>el("option",{value:x,textContent:x})));if(r.models.includes(m))$("model").value=m;$("aimsg").textContent="✓ 연결됐어요. 모델을 고르고 저장해 주세요.";$("aimsg").className="sub ok";return true}
+ catch(e){$("aimsg").textContent=e.message;$("aimsg").className="sub bad";return false}}
+function card(c){const st=c.on?el("p",{className:"sub ok",textContent:"✓ 텔레그램 연결됨"}):el("p",{className:"sub"+(c.error?" bad":""),textContent:c.error||(c.has_token?"연결하는 중…":"아직 텔레그램에 연결하지 않았어요")});
+ const info=el("div",{className:"grow"},el("strong",{textContent:c.name}),st);
+ if(c.on&&!c.group_ok)info.append(el("details",{},el("summary",{className:"sub",textContent:"단톡방에서도 쓰려면"}),el("p",{className:"sub",textContent:"@BotFather 에게 /setprivacy 를 보내고 이 봇을 고른 뒤 Disable 을 눌러요. 그다음 봇을 단톡방에 초대해요. 이미 초대했다면 뺐다가 다시 초대해요."})));
+ const b=el("div",{className:"row"});if(c.bot)b.append(el("a",{href:"https://t.me/"+c.bot,target:"_blank",rel:"noreferrer",textContent:"대화 열기"}));
+ b.append(el("button",{textContent:c.has_token?"연결 바꾸기":"텔레그램 연결",className:c.has_token?"":"main",on:()=>openTok(c)}),el("button",{textContent:"꾸미기",on:()=>openChar(c)}));return el("div",{className:"item row"},info,b)}
+function draw(){const on=S.chars.filter(c=>c.on),ids=S.user.allowed_ids||[],ok1=!!S.llm.model,ready=ok1&&on.length&&ids.length;
+ $("status").textContent=S.paused?"쉬는 중이에요":ready?"준비 끝! 텔레그램에서 말을 걸어 보세요 · v"+S.version:"1, 2, 3 을 차례로 하면 끝나요 · v"+S.version;
+ $("pause").hidden=!ready;$("pause").textContent=S.paused?"다시 시작":"잠깐 쉬기";[["s1",ok1],["s2",on.length],["s3",ids.length]].forEach(([i,d],n)=>{$(i).classList.toggle("done",!!d);$(i).querySelector(".num").textContent=d?"✓":n+1});
+ $("chars").replaceChildren(...S.chars.map(card));
+ const P=$("people");P.replaceChildren(...S.pending.map(p=>el("div",{className:"item row"},el("div",{className:"grow"},el("strong",{textContent:p.name}),el("p",{className:"sub",textContent:"대화하고 싶어 해요 · 번호 "+p.id})),el("button",{className:"main",textContent:"허락하기",on:e=>run(e.target,()=>api("allow",{id:p.id}),"허락했어요. 이제 말을 걸어 보세요!")}))),
+  ...ids.map(i=>el("div",{className:"item row"},el("span",{className:"grow",textContent:"번호 "+i}),el("button",{className:"red",textContent:"빼기",on:e=>run(e.target,()=>api("allow",{id:i,on:false}),"뺐어요")}))));
+ P.append(el("p",{className:"sub",textContent:on.length?"텔레그램에서 봇에게 /start 를 보내면 여기에 이름이 나타나요. 내가 아는 사람만 허락하세요. 기억은 모두가 함께 써요.":"먼저 캐릭터를 텔레그램에 연결해 주세요."}));
+ $("notes").replaceChildren(...S.notes.map(n=>el("div",{className:"item row"},el("span",{className:"grow",textContent:n}),el("button",{className:"red",textContent:"지우기",aria:n+" 지우기",on:e=>run(e.target,()=>api("forget",{note:n}))}))));if(!S.notes.length)$("notes").append(el("p",{className:"sub",textContent:"아직 기억하는 게 없어요."}))}
+let seen="";async function load(first){const s=await api("state");S=s;const j=JSON.stringify(s);if(j!==seen){seen=j;draw()}
+ if(first){const u=s.llm.base_url||"";$("app").value=[...$("app").options].some(o=>o.value===u)?u:"";$("url").value=u;$("custom").hidden=!!$("app").value;if(s.has_key)$("keynote").textContent="저장돼 있어요. 바꿀 때만 적으세요";$("me").value=s.user.name||"";$("about").value=s.user.about||"";$("remember").checked=s.chat.remember!==false;models()}}
+$("app").onchange=()=>{$("custom").hidden=!!$("app").value;if($("app").value)models()};
+$("check").onclick=e=>run(e.target,models);
+$("saveai").onclick=e=>run(e.target,async()=>{if(!$("model").value&&!await models())throw Error("먼저 AI 프로그램을 켜고 연결을 확인해 주세요.");await api("llm",ai());$("key").value="";S.llm.model=$("model").value;$("aimsg").textContent="✓ 저장했어요: "+$("model").value},"AI 모델을 저장했어요");
+$("saveme").onclick=e=>run(e.target,async()=>{await api("user",{name:$("me").value,about:$("about").value});await api("chat",{history:S.chat.history,remember:$("remember").checked})},"저장했어요");
+$("pause").onclick=e=>run(e.target,()=>api("pause",{on:!S.paused}));
+const F=["name","calls_user","speech","personality","age","job","likes","reply_chance"],TALK={"편한 반말":"편한 반말. 짧게 1~2문장. 가끔 ㅋㅋ 를 쓴다.","다정한 존댓말":"부드러운 존댓말(해요체). 짧게 1~2문장.","무뚝뚝하지만 챙겨 줌":"무뚝뚝한 반말. 짧게 말하지만 은근히 챙겨 준다.","활발하고 신남":"밝고 신난 반말. 느낌표와 이모지를 가끔 쓴다."};
+$("chips").append(...Object.keys(TALK).map(k=>el("button",{className:"chip",textContent:k,on:()=>$("f_speech").value=TALK[k]})));
+function ex(e={}){const r=el("div",{className:"item"},el("input",{placeholder:"내가 이렇게 말하면",value:e.user||"",aria:"내가 한 말"}),el("input",{placeholder:"이렇게 답해요",value:e.reply||"",aria:"캐릭터의 답"}));r.append(el("button",{className:"chip red gap",textContent:"예시 빼기",on:()=>r.remove()}));return r}
+function chance(){$("chance").textContent=Math.round($("f_reply_chance").value*100)+"%"}$("f_reply_chance").oninput=chance;
+function openChar(c){cur=c;$("etitle").textContent=c.id?c.name+" 꾸미기":"새 캐릭터";for(const k of F)$("f_"+k).value=c[k]??"";chance();$("exs").replaceChildren(...(c.examples||[]).map(ex));$("reply").hidden=true;$("delchar").hidden=!c.id||S.chars.length<2;$("edit").showModal()}
+function form(){const d={id:cur.id};for(const k of F)d[k]=$("f_"+k).value;d.examples=[...$("exs").children].map(r=>({user:r.children[0].value,reply:r.children[1].value}));return d}
+$("add").onclick=()=>openChar({age:25,reply_chance:.7,speech:TALK["편한 반말"]});$("addex").onclick=()=>$("exs").append(ex());
+$("try").onclick=async e=>{const b=e.target,r=$("reply");b.disabled=true;r.hidden=false;r.textContent="생각하는 중…";try{r.textContent=(await api("try",{...form(),say:$("say").value})).reply}catch(x){r.textContent=x.message}b.disabled=false};
+$("savechar").onclick=e=>run(e.target,async()=>{await api("char",form());$("edit").close()},"저장했어요. 다음 답부터 바로 바뀌어요");
+$("delchar").onclick=e=>{if(confirm(cur.name+" 캐릭터를 삭제할까요? 텔레그램 연결도 끊어져요."))run(e.target,async()=>{await api("char_delete",{id:cur.id});$("edit").close()},"삭제했어요")};
+function openTok(c){cur=c;$("ttitle").textContent=c.name+" 텔레그램 연결";$("token").value="";$("deltok").hidden=!c.has_token;$("tok").showModal()}
+$("savetok").onclick=e=>run(e.target,async()=>{if(!$("token").value.trim())throw Error("토큰을 붙여 넣어 주세요.");await api("token",{id:cur.id,token:$("token").value});$("token").value="";$("tok").close()},"연결했어요! 이제 봇에게 /start 를 보내 보세요");
+$("deltok").onclick=e=>{if(confirm("연결을 끊을까요? 다시 쓰려면 토큰을 새로 넣어야 해요."))run(e.target,async()=>{await api("token",{id:cur.id,token:""});$("tok").close()},"연결을 끊었어요")};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+load(true).catch(e=>{$("status").textContent=e.message});setInterval(()=>{if(!document.hidden&&S)load().catch(e=>{$("status").textContent=e.message;seen=""})},4000);
+</script></body></html>

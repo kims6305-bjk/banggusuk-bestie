@@ -1,9 +1,8 @@
-# 비밀·개인 정보는 절대 올라가지 않게
-config.toml
-config.env
+# 내 설정·토큰·대화는 모두 data 폴더에 있고, 절대 올라가지 않아요
+data/
 *.env
 .env*
-data/
+config.toml
 *.log
 __pycache__/
 .venv/

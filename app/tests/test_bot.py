@@ -1,7 +1,7 @@
 """가짜 텔레그램·가짜 AI 서버로 처음부터 끝까지 시험 (인터넷·토큰 필요 없음). TEST_LLM=주소 를 주면 그 AI 로 시험."""
-import http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
+import http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ME = 777
-box = {"jw": [], "hj": []}; sent = []; prompts = []; down = [False]; cut = [False]; uid = [100]
+JW, HJ, MN = ("1234567:" + "x" * 30 + t for t in ("jw", "hj", "mn")); box = {"jw": [], "hj": [], "mn": []}; box |= {JW: 1, HJ: 1, MN: 1}; sent = []; prompts = []; down = [False]; cut = [False]; uid = [100]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def out(self, d, code=200):
@@ -16,8 +16,10 @@ class H(http.server.BaseHTTPRequestHandler):
             t = "- 춘천에 산다\n- 카드 1234 5678 1234 5678" if "오래 기억할 사실" in sysm else "비밀 생각</think>나래: 안녕!\n도담: 나도!" if "'나래'라는" in sysm else "반가워요."
             if cut[0]: return self.out({"choices": [{"finish_reason": "length", "message": {"content": "The user is saying"}}]})
             return self.out({"choices": [{"finish_reason": "stop", "message": {"content": t}}]})
-        tok = self.path.split("/")[1][3:]; meth = self.path.split("/")[2].split("?")[0]
-        if meth == "getMe": return self.out({"ok": True, "result": {"username": tok + "_bot"}})
+        tok = self.path.split("/")[1][3:]; tok = tok if tok in box else "";
+        if not tok: return self.out({}, 401)
+        tok = tok[-2:]; meth = self.path.split("/")[2].split("?")[0]
+        if meth == "getMe": return self.out({"ok": True, "result": {"username": tok[-2:] + "_bot"}})
         if meth == "getUpdates":
             q = [u for u in box[tok] if u["update_id"] >= b["offset"]]
             if not q: time.sleep(.1)
@@ -36,11 +38,11 @@ def check(name, cond, got=""):
     global ok, bad
     ok, bad = ok + bool(cond), bad + (not cond); print("✅" if cond else "❌", name, "" if cond else repr(got)[:300])
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f"http://127.0.0.1:{srv.server_port}"
-home = tempfile.mkdtemp(); shutil.copytree(f"{ROOT}/characters", f"{home}/characters"); LIVE = os.environ.get("TEST_LLM"); G = {"id": -5, "type": "group"}
+home = tempfile.mkdtemp(); k = socket.socket(); k.bind(("127.0.0.1", 0)); PORT = k.getsockname()[1]; k.close(); shutil.copytree(f"{ROOT}/characters", f"{home}/characters"); LIVE = os.environ.get("TEST_LLM"); G = {"id": -5, "type": "group"}
 cfg = open(f"{ROOT}/config.example.toml", encoding="utf-8").read().replace("http://127.0.0.1:11434/v1\"\nmodel", (LIVE or U + "/v1") + "\"\nmodel").replace("remember_every = 10", "remember_every = 2").replace('model = ""', f'model = "{os.environ.get("TEST_MODEL", "")}"')
 def conf(t): open(f"{home}/config.toml", "w", encoding="utf-8").write(t); time.sleep(.05)
-conf(cfg); open(f"{home}/config.env", "w").write("TOKEN_NARAE=jw\nTOKEN_DODAM=hj\n"); log = open(f"{home}/log", "w+")
-def start(): return subprocess.Popen([sys.executable, f"{ROOT}/bot.py"], env={**os.environ, "BOT_HOME": home, "TELEGRAM_API": U, "PYTHONUTF8": "1"}, stdout=log, stderr=log)
+conf(cfg); open(f"{home}/config.env", "w").write("TOKEN_NARAE=" + JW + "\nTOKEN_DODAM=" + HJ + "\n"); log = open(f"{home}/log", "w+")
+def start(): return subprocess.Popen([sys.executable, f"{ROOT}/bot.py"], env={**os.environ, "BOT_HOME": home, "TELEGRAM_API": U, "PYTHONUTF8": "1", "NO_BROWSER": "1", "SETTINGS_PORT": str(PORT)}, stdout=log, stderr=log)
 p = start()
 try:
     push("오래된 말", age=9999); push("/start"); r = wait(1); check("처음엔 번호만 알려 줌", len(r) == 1 and "777" in r[0][2], r)
@@ -53,6 +55,7 @@ try:
     else:
         push("안녕"); r = wait(1); check("허락하면 바로 답하고, 생각·이름표·남의 말은 빠짐", r == [("jw", 777, "안녕!")], r)
         push("남이야", user=1); check("다른 사람에겐 답 안 함", wait(1, 2) == [])
+        push("/start", user=5); wait(1)
         push("나 춘천 살아"); wait(1); time.sleep(.5); push("/memory"); r = wait(1); check("기억 메모, 카드번호는 안 적음", r and "춘천" in r[0][2] and "1234" not in r[0][2], r)
         push("/forget 1"); wait(1); push("/memory"); r = wait(1); check("기억 지우기", r and "없어요" in r[0][2], r)
         push("도담아 안녕", ("jw", "hj"), G); r = wait(1, 10); check("단톡: 부른 캐릭터만 한 번 답함", r == [("hj", -5, "반가워요.")], r)
@@ -63,10 +66,31 @@ try:
         push("/pause"); wait(1); push("자니"); check("쉬기", wait(1, 2) == []); push("/resume"); wait(1)
         down[0] = True; push("안녕"); r = wait(1); check("AI 서버가 죽으면 안내", r and "연결하지 못했어요" in r[0][2], r); down[0] = False
         cut[0] = True; push("안녕"); r = wait(1); check("끊긴 속생각은 안 내보냄", r and "끊겼어요" in r[0][2] and "The user" not in r[0][2], r); cut[0] = False
-        sys.path.insert(0, ROOT); import setup; q = 'name = "철수 \\"대장\\""  # 설명'; check("설정을 다시 해도 안 깨짐", setup.put(q, "name", '"영희"') == 'name = "영희"  # 설명')
+        # --- 설정 화면 ---
+        W = f"http://127.0.0.1:{PORT}"; html = urllib.request.urlopen(W + "/").read().decode(); key = re.search(r'KEY="([^"]+)"', html)[1]
+        def api(n, d={}, k=None, h={}):
+            try: return 200, json.load(urllib.request.urlopen(urllib.request.Request(f"{W}/api/{n}", json.dumps(d).encode(), {"X-Key": k or key, **h})))
+            except urllib.error.HTTPError as e: return e.code, json.load(e)
+        check("설정 화면: 열쇠 없거나 다른 사이트면 막음", api("state", k="x")[0] == 403 and api("state", h={"Host": "evil.com"})[0] == 403)
+        st = api("state"); check("설정 화면: 토큰은 절대 안 보여 줌", st[0] == 200 and "xxxxx" not in json.dumps(st[1]) and all(c["on"] for c in st[1]["chars"]), st)
+        check("처음 온 사람이 허락 목록에 뜸", False if not st[1]["pending"] else st[1]["pending"][0]["id"] == 5, st[1]["pending"])
+        api("allow", {"id": 5}); push("안녕", user=5); r = wait(1); check("허락하기 누르면 바로 대화됨", len(r) == 1 and r[0][1] == 5, r)
+        api("allow", {"id": 5, "on": False}); push("안녕", user=5); check("빼면 바로 막힘", wait(1, 2) == [])
+        new = {"name": '미나 "짱"', "age": "30", "speech": "반말\n짧게 # 하하", "reply_chance": "0.3", "examples": [{"user": "안녕", "reply": "왔어?"}, {"user": "", "reply": "x"}]}
+        c, r = api("char", new); mid = r.get("id"); got = [x for x in api("state")[1]["chars"] if x["id"] == mid]; check("새 캐릭터: 따옴표·줄바꿈도 그대로 저장", got and got[0]["name"] == new["name"] and got[0]["speech"] == new["speech"] and len(got[0]["examples"]) == 1, (c, r, got))
+        check("잘못된 입력은 거절", [api("char", d)[0] for d in ({"name": ""}, {**new, "age": "5"}, {**new, "id": "../x"}, new)] == [400] * 4 and api("token", {"id": mid, "token": "abc"})[0] == 400)
+        check("틀린 토큰·겹친 토큰은 거절", api("token", {"id": mid, "token": "9999999:" + "q" * 35})[0] == 400 and api("token", {"id": mid, "token": JW})[0] == 400)
+        check("토큰 넣으면 다시 안 켜도 바로 켜짐", api("token", {"id": mid, "token": MN})[0] == 200 and [x["on"] for x in api("state")[1]["chars"] if x["id"] == mid] == [True])
+        push("안녕", ("mn",)); r = wait(1); check("새 캐릭터가 답함", r and r[0][0] == "mn", r)
+        n = len(sent); c, r = api("try", {**new, "name": "시험", "say": "뭐해"}); check("저장 전에 말 걸어 보기", c == 200 and r["reply"] == "반가워요." and len(sent) == n, r)
+        check("캐릭터 삭제하면 꺼짐", api("char_delete", {"id": mid})[0] == 200 and len(api("state")[1]["chars"]) == 2); push("안녕", ("mn",)); check("삭제한 캐릭터는 답 안 함", wait(1, 2) == [])
+        check("모델 목록", api("models", {"base_url": U + "/v1"})[1].get("models") == ["fake-model"] and api("models", {"base_url": "http://127.0.0.1:1/v1"})[0] == 400)
+        api("llm", {"base_url": U + "/v1", "model": "새모델", "temperature": .5, "max_tokens": 900}); push("안녕"); wait(1); check("모델 바꾸면 바로 적용, 다른 설정은 그대로", any(b["model"] == "새모델" and b["max_tokens"] == 900 and b.get("reasoning_effort") == "none" for b in prompts[-2:]))
+        api("user", {"name": "영희", "about": 'a"b\\c'}); u = api("state")[1]["user"]; check("내 소개 저장", u["name"] == "영희" and u["about"] == 'a"b\\c' and u["allowed_ids"] == [777], u)
+        p2 = subprocess.run([sys.executable, f"{ROOT}/bot.py"], env={**os.environ, "BOT_HOME": home, "TELEGRAM_API": U, "PYTHONUTF8": "1", "NO_BROWSER": "1", "SETTINGS_PORT": str(PORT)}, capture_output=True, text=True, encoding="utf-8", timeout=20); check("두 번 켜도 하나만 돎", "이미 켜져 있어요" in p2.stdout, p2.stdout + p2.stderr)
         p.terminate(); p.wait(); box["jw"].clear(); p = start(); push("/status"); r = wait(1); check("다시 켜도 됨", r and "캐릭터: " in r[0][2], r)
         prompts.clear(); push("이어서"); wait(1); check("다시 켜도 대화가 이어짐", prompts and "나 춘천 살아" in json.dumps(prompts[0], ensure_ascii=False))
-        log.flush(); check("화면 기록에 토큰 없음", "botjw" not in open(f"{home}/log").read())
+        log.flush(); check("화면 기록에 토큰 없음", "xxxxx" not in open(f"{home}/log", encoding="utf-8").read())
 finally:
     p.terminate(); p.wait(); log.flush(); txt = open(f"{home}/log", encoding="utf-8").read()
     if bad or LIVE: print(txt[-1500:])
