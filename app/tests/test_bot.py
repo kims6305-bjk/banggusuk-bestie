@@ -96,6 +96,8 @@ try:
             strict[0] = code; push("안녕"); r = wait(1); check(f"오류 {code} 를 쉬운 말로", r and word in r[0][2], r)
         strict[0] = 0; check("인터넷 서버는 키가 있어야 함", api("llm", {**L, "base_url": "https://api.openai.com/v1"})[0] == 400 and api("models", {"base_url": "https://api.openai.com/v1"})[0] == 400)
         api("llm", {**L, "base_url": U.replace("127.0.0.1", "localhost") + "/v1"}); push("안녕"); wait(1); check("서버를 바꾸면 예전 키는 안 보냄", keys[-1] is None and not api("state")[1]["has_key"], keys[-1]); api("llm", L)
+        api("llm", {**L, "key": "sk-test"}); before = api("state")[1]; c1 = api("llm", {**L, "base_url": "http://127.0.0.1:9/v1", "key": "키 한글"})[0]; c2 = api("llm", {**L, "base_url": "http://127.0.0.1:9/v1", "max_tokens": 5})[0]; after = api("state")[1]
+        check("잘못된 입력이면 설정·키를 하나도 안 바꿈", c1 == c2 == 400 and after["llm"] == before["llm"] and after["has_key"] == before["has_key"] == True, (c1, c2, before["llm"], after["llm"]))
         api("user", {"name": "영희", "about": 'a"b\\c'}); u = api("state")[1]["user"]; check("내 소개 저장", u["name"] == "영희" and u["about"] == 'a"b\\c' and u["allowed_ids"] == [777], u)
         p2 = subprocess.run([sys.executable, f"{ROOT}/bot.py"], env={**os.environ, "BOT_HOME": home, "TELEGRAM_API": U, "PYTHONUTF8": "1", "NO_BROWSER": "1", "SETTINGS_PORT": str(PORT)}, capture_output=True, text=True, encoding="utf-8", timeout=20); check("두 번 켜도 하나만 돎", "이미 켜져 있어요" in p2.stdout, p2.stdout + p2.stderr)
         p.terminate(); p.wait(); box["jw"].clear(); p = start(); push("/status"); r = wait(1); check("다시 켜도 됨", r and "캐릭터: " in r[0][2], r)

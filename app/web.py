@@ -86,9 +86,10 @@ def api_models(d):
 def api_llm(d):
     u = url_of(d); key = text(d.get("key"), 300); moved = u != B.opt("llm", "base_url", "").rstrip("/")   # 서버를 바꾸면 예전 열쇠는 지움
     if u in NET and not key and (moved or not B.secrets().get("LLM_API_KEY")): raise Bad("API 키를 먼저 넣어 주세요.")
-    if moved and not key: put_secret("LLM_API_KEY", "")
-    put_config({("llm", "base_url"): u, ("llm", "model"): text(d.get("model"), 200, "모델 이름"), ("llm", "temperature"): num(d.get("temperature", .7), 0, 2, "자유로움"), ("llm", "max_tokens"): int(num(d.get("max_tokens", 1500), 100, 32000, "답 길이 한도"))})
     if re.search(r"[^\x21-\x7e]", key): raise Bad("API 키에 쓸 수 없는 글자가 있어요. 다시 복사해 주세요.")
+    cfg = {("llm", "base_url"): u, ("llm", "model"): text(d.get("model"), 200, "모델 이름"), ("llm", "temperature"): num(d.get("temperature", .7), 0, 2, "자유로움"), ("llm", "max_tokens"): int(num(d.get("max_tokens", 1500), 100, 32000, "답 길이 한도"))}   # 다 확인한 뒤에 저장
+    if moved and not key: put_secret("LLM_API_KEY", "")
+    put_config(cfg)
     if key or d.get("clear_key"): put_secret("LLM_API_KEY", key)
 def api_chat(d):
     put_config({("chat", "history"): int(num(d.get("history", 30), 2, 200, "기억할 말 개수")), ("chat", "remember"): bool(d.get("remember"))})
