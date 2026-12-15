@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 친구 봇 설정</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>방구석 절친 설정</title>
 <style nonce="__NONCE__">
 :root{--bg:#f4f6f5;--card:#fff;--ink:#1d2624;--sub:#5d6b67;--line:#dbe2df;--main:#0f766e;--on:#fff;--soft:#e3f1ee;--bad:#b42318;--ok:#15803d;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#131917;--card:#1c2422;--ink:#e8eeec;--sub:#a0afaa;--line:#33403c;--main:#5cc9b8;--on:#0d1f1b;--soft:#20352f;--bad:#ff9b8f;--ok:#7ddc9a;color-scheme:dark}}
@@ -16,7 +16,7 @@ code{background:var(--soft);padding:2px 7px;border-radius:6px;user-select:all}a{
 dialog{width:min(620px,calc(100vw - 24px));max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:22px}dialog::backdrop{background:#0008}
 .say{background:var(--soft);border-radius:12px;padding:10px 14px;white-space:pre-wrap}#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;max-width:calc(100vw - 32px);z-index:9}[hidden]{display:none!important}
 </style></head><body><main>
-<div class="row"><div class="grow"><h1>AI 친구 봇</h1><p class="sub" id="status" role="status">불러오는 중…</p></div><button id="pause" hidden></button></div>
+<div class="row"><div class="grow"><h1>방구석 절친</h1><p class="sub" id="status" role="status">불러오는 중…</p></div><button id="pause" hidden></button></div>
 
 <section id="s1"><div class="row"><span class="num">1</span><h2 class="grow">AI 모델 연결</h2></div>
 <label>사용하는 프로그램<select id="app"><option value="http://127.0.0.1:11434/v1">Ollama</option><option value="http://127.0.0.1:1234/v1">LM Studio</option><option value="">직접 입력</option></select></label>

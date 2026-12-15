@@ -153,7 +153,7 @@ class Page(http.server.BaseHTTPRequestHandler):
         except (Exception, SystemExit) as e: B.log(f"설정 화면 오류: {type(e).__name__}"); self.out(500, {"error": f"저장하지 못했어요 ({type(e).__name__}). 봇 창을 확인해 주세요."})
 
 def running(port):
-    """이미 켜져 있는 AI 친구 봇이면 True."""
+    """이미 켜져 있는 방구석 절친이면 True."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/ping", timeout=2) as r: return json.load(r).get("app") == "ai-friend-bot"
     except Exception: return False

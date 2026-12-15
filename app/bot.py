@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI 친구 봇 — 내 컴퓨터의 AI 모델로 텔레그램에서 대화하는 캐릭터 친구들. 추가 설치 없음(파이썬 3.11+)."""
+"""방구석 절친 — 내 컴퓨터의 AI 모델로 텔레그램에서 대화하는 캐릭터 친구들. 추가 설치 없음(파이썬 3.11+)."""
 import sys
 if sys.version_info < (3, 11): sys.exit("파이썬 3.11 이상이 필요해요. https://www.python.org/downloads/ 에서 새로 설치한 뒤 다시 켜 주세요. (지금: %d.%d)" % sys.version_info[:2])
 import datetime, json, os, queue, random, re, shutil, threading, time, tomllib, urllib.error, urllib.request
@@ -169,7 +169,7 @@ def command(bot, chat, text, r):
         elif cmd == "/reset": r["log"] = []; r["since_note"] = 0; out = "이 방의 대화를 새로 시작해요. 기억 메모는 그대로예요."
         elif cmd == "/pause": STATE["paused"] = True; out = "쉬고 있을게요. /resume 으로 깨워 주세요."
         elif cmd == "/resume": STATE["paused"] = False; out = "다시 왔어요!"
-        elif cmd == "/status": out = f"AI 친구 봇 v{VERSION()}\n캐릭터: {', '.join(characters()[k]['name'] for k in BOTS)}\n모델: {opt('llm', 'model', '') or '서버의 첫 모델'}\n기억 {len(STATE['notes'])}개 · {'쉬는 중' if STATE['paused'] else '대화 중'}"
+        elif cmd == "/status": out = f"방구석 절친 v{VERSION()}\n캐릭터: {', '.join(characters()[k]['name'] for k in BOTS)}\n모델: {opt('llm', 'model', '') or '서버의 첫 모델'}\n기억 {len(STATE['notes'])}개 · {'쉬는 중' if STATE['paused'] else '대화 중'}"
         else: out = "모르는 명령이에요.\n\n" + HELP
     save_state(); bot.say(chat, out)
 
