@@ -52,3 +52,7 @@
 ```
 python3 tests/test_bot.py
 ```
+
+## 라이선스
+
+[MIT](LICENSE) — 자유롭게 쓰고, 고치고, 나눠도 돼요. 저작권 표시만 남겨 주세요.
