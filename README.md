@@ -8,9 +8,20 @@
 - 나에 대해 기억하고, 언제든 보고 지울 수 있어요
 - 내가 허락한 사람만 쓸 수 있어요
 
+## 컴퓨터가 느려도 괜찮아요
+
+고성능 컴퓨터나 로컬 AI 모델이 없어도 **인터넷 API** 로 쓸 수 있어요. 설정 화면에서 골라요.
+
+| 방법 | 좋은 점 | 알아 둘 점 |
+|---|---|---|
+| 💻 **내 컴퓨터 AI** (Ollama · LM Studio) | AI 요금이 없고, 대화가 AI 회사로 안 가요 | 메모리가 넉넉해야 해요 (8GB 이상) |
+| 🌐 **인터넷 API** (OpenAI · Google Gemini · OpenRouter · Groq) | 낮은 사양도 되고, 모델을 안 받아도 돼요 | API 키가 필요하고, 쓴 만큼 요금이 나올 수 있어요. 대화가 그 회사로 전송돼요 |
+
+어느 쪽이든 이 프로그램은 컴퓨터에 켜 둬야 해요.
+
 ## 시작하기
 
-1. [파이썬](https://www.python.org/downloads/)(3.11 이상)과 [Ollama](https://ollama.com) 또는 [LM Studio](https://lmstudio.ai)를 설치해요.
+1. [파이썬](https://www.python.org/downloads/)(3.11 이상)을 설치해요. 내 컴퓨터 AI 를 쓰려면 [Ollama](https://ollama.com) 또는 [LM Studio](https://lmstudio.ai)도 설치해요.
 2. 위의 초록색 **Code → Download ZIP** 으로 받아 압축을 풀어요.
 3. 윈도우는 `start-windows.bat`, 맥은 `start-mac.command` 를 더블클릭해요.
 4. 열린 화면에서 1, 2, 3 을 차례로 해요.
@@ -19,7 +30,7 @@
 
 ## 개인정보
 
-설정·토큰·대화는 모두 `data` 폴더에만 저장돼요. 이 폴더는 **남에게 보내거나 올리지 마세요.**
+설정·토큰·API 키·대화는 모두 `data` 폴더에만 저장돼요. 이 폴더는 **남에게 보내거나 올리지 마세요.**
 메시지는 텔레그램을 거치고, 인터넷에 있는 AI 서버를 고르면 대화가 그 회사로 전송돼요.
 
 ## 개발자용

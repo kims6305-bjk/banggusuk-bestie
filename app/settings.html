@@ -19,8 +19,9 @@ dialog{width:min(620px,calc(100vw - 24px));max-height:90vh;overflow:auto;border:
 <div class="row"><div class="grow"><h1>방구석 절친</h1><p class="sub" id="status" role="status">불러오는 중…</p></div><button id="pause" hidden></button></div>
 
 <section id="s1"><div class="row"><span class="num">1</span><h2 class="grow">AI 모델 연결</h2></div>
-<label>사용하는 프로그램<select id="app"><option value="http://127.0.0.1:11434/v1">Ollama</option><option value="http://127.0.0.1:1234/v1">LM Studio</option><option value="">직접 입력</option></select></label>
-<div id="custom" hidden><label>서버 주소<input id="url" placeholder="http://127.0.0.1:8000/v1" spellcheck="false"></label><label>API 키 <span class="sub" id="keynote">필요한 서버만</span><input id="key" type="password" autocomplete="off"></label><p class="sub">인터넷에 있는 서버를 쓰면 대화가 그 회사로 전송돼요.</p></div>
+<label>AI 고르기<select id="app"><optgroup label="내 컴퓨터에서 (무료)"><option value="http://127.0.0.1:11434/v1">Ollama</option><option value="http://127.0.0.1:1234/v1">LM Studio</option></optgroup><optgroup label="인터넷 API (컴퓨터 성능 상관없음)"><option value="https://api.openai.com/v1">OpenAI (ChatGPT)</option><option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option><option value="https://openrouter.ai/api/v1">OpenRouter (여러 회사 모델)</option><option value="https://api.groq.com/openai/v1">Groq</option></optgroup><option value="">직접 입력</option></select></label>
+<label id="urlbox" hidden>서버 주소<input id="url" placeholder="http://127.0.0.1:8000/v1" spellcheck="false"></label>
+<div id="keybox" hidden><label>API 키 <span class="sub" id="keynote"></span><input id="key" type="password" autocomplete="off"></label><p class="sub"><a id="getkey" target="_blank" rel="noreferrer">API 키 받으러 가기</a></p><p class="sub">대화가 그 회사로 전송되고, 쓴 만큼 요금이 나올 수 있어요. 요금과 한도는 그 회사 홈페이지에서 확인하세요.</p></div>
 <label>모델<select id="model"><option value="">먼저 연결을 확인해 주세요</option></select></label><p class="sub" id="aimsg" role="status"></p>
 <div class="row gap"><button id="check">연결 확인</button><button class="main" id="saveai">저장</button></div></section>
 
@@ -55,6 +56,8 @@ function el(t,p={},...kids){const e=document.createElement(t);for(const k in p){
 function toast(m){(document.querySelector("dialog[open]")||document.body).append($("toast"));$("toast").textContent=m;$("toast").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,5000)}
 async function api(n,d={}){let r;try{r=await fetch("/api/"+n,{method:"POST",headers:{"X-Key":KEY},body:JSON.stringify(d)})}catch{throw Error("봇이 꺼져 있어요. 시작 파일을 다시 실행해 주세요.")}const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 async function run(b,f,done){b.disabled=true;try{await f();if(done)toast(done);await load()}catch(e){toast(e.message)}finally{b.disabled=false}}
+const GET={"https://api.openai.com/v1":"https://platform.openai.com/api-keys","https://generativelanguage.googleapis.com/v1beta/openai":"https://aistudio.google.com/apikey","https://openrouter.ai/api/v1":"https://openrouter.ai/keys","https://api.groq.com/openai/v1":"https://console.groq.com/keys"};
+function boxes(){const a=$("app").value,g=GET[a];$("urlbox").hidden=!!a;$("keybox").hidden=!!a&&!g;$("getkey").hidden=!g;if(g)$("getkey").href=g;$("keynote").textContent=S.has_key&&(a||$("url").value.replace(/\/+$/,""))===S.llm.base_url?"저장돼 있어요. 바꿀 때만 적으세요":g?"꼭 필요해요":"필요한 서버만"}
 function ai(){return{base_url:$("app").value||$("url").value,key:$("key").value,model:$("model").value,temperature:S.llm.temperature,max_tokens:S.llm.max_tokens}}
 async function models(){const m=S.llm.model;$("aimsg").textContent="확인하는 중…";$("aimsg").className="sub";
  try{const r=await api("models",ai());$("model").replaceChildren(...r.models.map(x=>el("option",{value:x,textContent:x})));if(r.models.includes(m))$("model").value=m;$("aimsg").textContent="✓ 연결됐어요. 모델을 고르고 저장해 주세요.";$("aimsg").className="sub ok";return true}
@@ -73,10 +76,10 @@ function draw(){const on=S.chars.filter(c=>c.on),ids=S.user.allowed_ids||[],ok1=
  P.append(el("p",{className:"sub",textContent:on.length?"텔레그램에서 봇에게 /start 를 보내면 여기에 이름이 나타나요. 내가 아는 사람만 허락하세요. 기억은 모두가 함께 써요.":"먼저 캐릭터를 텔레그램에 연결해 주세요."}));
  $("notes").replaceChildren(...S.notes.map(n=>el("div",{className:"item row"},el("span",{className:"grow",textContent:n}),el("button",{className:"red",textContent:"지우기",aria:n+" 지우기",on:e=>run(e.target,()=>api("forget",{note:n}))}))));if(!S.notes.length)$("notes").append(el("p",{className:"sub",textContent:"아직 기억하는 게 없어요."}))}
 let seen="";async function load(first){const s=await api("state");S=s;const j=JSON.stringify(s);if(j!==seen){seen=j;draw()}
- if(first){const u=s.llm.base_url||"";$("app").value=[...$("app").options].some(o=>o.value===u)?u:"";$("url").value=u;$("custom").hidden=!!$("app").value;if(s.has_key)$("keynote").textContent="저장돼 있어요. 바꿀 때만 적으세요";$("me").value=s.user.name||"";$("about").value=s.user.about||"";$("remember").checked=s.chat.remember!==false;models()}}
-$("app").onchange=()=>{$("custom").hidden=!!$("app").value;if($("app").value)models()};
+ if(first){const u=s.llm.base_url||"";$("app").value=[...$("app").options].some(o=>o.value===u)?u:"";$("url").value=u;boxes();$("me").value=s.user.name||"";$("about").value=s.user.about||"";$("remember").checked=s.chat.remember!==false;models()}}
+$("app").onchange=()=>{const a=$("app").value;$("key").value="";boxes();$("model").replaceChildren(el("option",{value:"",textContent:"먼저 연결을 확인해 주세요"}));$("aimsg").textContent="";if(a&&(!GET[a]||S.has_key&&a===S.llm.base_url))models()};
 $("check").onclick=e=>run(e.target,models);
-$("saveai").onclick=e=>run(e.target,async()=>{if(!$("model").value&&!await models())throw Error("먼저 AI 프로그램을 켜고 연결을 확인해 주세요.");await api("llm",ai());$("key").value="";S.llm.model=$("model").value;$("aimsg").textContent="✓ 저장했어요: "+$("model").value},"AI 모델을 저장했어요");
+$("saveai").onclick=e=>run(e.target,async()=>{if(!$("model").value&&!await models())throw Error("먼저 AI 프로그램을 켜고 연결을 확인해 주세요.");await api("llm",ai());$("key").value="";S=await api("state");boxes();S.llm.model=$("model").value;$("aimsg").textContent="✓ 저장했어요: "+$("model").value},"AI 모델을 저장했어요");
 $("saveme").onclick=e=>run(e.target,async()=>{await api("user",{name:$("me").value,about:$("about").value});await api("chat",{history:S.chat.history,remember:$("remember").checked})},"저장했어요");
 $("pause").onclick=e=>run(e.target,()=>api("pause",{on:!S.paused}));
 const F=["name","calls_user","speech","personality","age","job","likes","reply_chance"],TALK={"편한 반말":"편한 반말. 짧게 1~2문장. 가끔 ㅋㅋ 를 쓴다.","다정한 존댓말":"부드러운 존댓말(해요체). 짧게 1~2문장.","무뚝뚝하지만 챙겨 줌":"무뚝뚝한 반말. 짧게 말하지만 은근히 챙겨 준다.","활발하고 신남":"밝고 신난 반말. 느낌표와 이모지를 가끔 쓴다."};

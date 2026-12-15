@@ -1,7 +1,7 @@
 """가짜 텔레그램·가짜 AI 서버로 처음부터 끝까지 시험 (인터넷·토큰 필요 없음). TEST_LLM=주소 를 주면 그 AI 로 시험."""
 import http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ME = 777
-JW, HJ, MN = ("1234567:" + "x" * 30 + t for t in ("jw", "hj", "mn")); box = {"jw": [], "hj": [], "mn": []}; box |= {JW: 1, HJ: 1, MN: 1}; sent = []; prompts = []; down = [False]; cut = [False]; uid = [100]
+JW, HJ, MN = ("1234567:" + "x" * 30 + t for t in ("jw", "hj", "mn")); box = {"jw": [], "hj": [], "mn": []}; box |= {JW: 1, HJ: 1, MN: 1}; sent = []; prompts = []; down = [False]; cut = [False]; strict = [0]; keys = []; uid = [100]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def out(self, d, code=200):
@@ -11,7 +11,10 @@ class H(http.server.BaseHTTPRequestHandler):
         b = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if "chat/completions" in self.path:
             prompts.append(b)
+            keys.append(self.headers.get("Authorization"))
             if down[0]: return self.out({}, 500)
+            if strict[0] == 1 and set(b) & {"chat_template_kwargs", "max_tokens", "temperature"}: return self.out({"error": {"message": "Unsupported parameter"}}, 400)
+            if strict[0] > 1: return self.out({"error": {"message": "no"}}, strict[0])
             sysm = b["messages"][0]["content"]
             t = "- 춘천에 산다\n- 카드 1234 5678 1234 5678" if "오래 기억할 사실" in sysm else "비밀 생각</think>나래: 안녕!\n도담: 나도!" if "'나래'라는" in sysm else "반가워요."
             if cut[0]: return self.out({"choices": [{"finish_reason": "length", "message": {"content": "The user is saying"}}]})
@@ -86,6 +89,13 @@ try:
         check("캐릭터 삭제하면 꺼짐", api("char_delete", {"id": mid})[0] == 200 and len(api("state")[1]["chars"]) == 2); push("안녕", ("mn",)); check("삭제한 캐릭터는 답 안 함", wait(1, 2) == [])
         check("모델 목록", api("models", {"base_url": U + "/v1"})[1].get("models") == ["fake-model"] and api("models", {"base_url": "http://127.0.0.1:1/v1"})[0] == 400)
         api("llm", {"base_url": U + "/v1", "model": "새모델", "temperature": .5, "max_tokens": 900}); push("안녕"); wait(1); check("모델 바꾸면 바로 적용, 다른 설정은 그대로", any(b["model"] == "새모델" and b["max_tokens"] == 900 and b.get("reasoning_effort") == "none" for b in prompts[-2:]))
+        L = {"base_url": U + "/v1", "model": "유료", "temperature": .5, "max_tokens": 900}; api("llm", {**L, "key": "sk-test"}); strict[0] = 1; push("안녕"); r = wait(1)
+        check("까다로운 API 서버도 알아서 맞춤", r and "⚠️" not in r[0][2] and prompts[-1].get("max_completion_tokens") == 900 and keys[-1] == "Bearer sk-test", r)
+        n = len(prompts); push("또"); wait(1); check("맞춘 방식을 기억함", len(prompts) > n and all("max_completion_tokens" in x for x in prompts[n:]), len(prompts) - n)
+        for code, word in ((401, "API 키"), (402, "잔액"), (429, "한도"), (404, "찾지 못했")):
+            strict[0] = code; push("안녕"); r = wait(1); check(f"오류 {code} 를 쉬운 말로", r and word in r[0][2], r)
+        strict[0] = 0; check("인터넷 서버는 키가 있어야 함", api("llm", {**L, "base_url": "https://api.openai.com/v1"})[0] == 400 and api("models", {"base_url": "https://api.openai.com/v1"})[0] == 400)
+        api("llm", {**L, "base_url": U.replace("127.0.0.1", "localhost") + "/v1"}); push("안녕"); wait(1); check("서버를 바꾸면 예전 키는 안 보냄", keys[-1] is None and not api("state")[1]["has_key"], keys[-1]); api("llm", L)
         api("user", {"name": "영희", "about": 'a"b\\c'}); u = api("state")[1]["user"]; check("내 소개 저장", u["name"] == "영희" and u["about"] == 'a"b\\c' and u["allowed_ids"] == [777], u)
         p2 = subprocess.run([sys.executable, f"{ROOT}/bot.py"], env={**os.environ, "BOT_HOME": home, "TELEGRAM_API": U, "PYTHONUTF8": "1", "NO_BROWSER": "1", "SETTINGS_PORT": str(PORT)}, capture_output=True, text=True, encoding="utf-8", timeout=20); check("두 번 켜도 하나만 돎", "이미 켜져 있어요" in p2.stdout, p2.stdout + p2.stderr)
         p.terminate(); p.wait(); box["jw"].clear(); p = start(); push("/status"); r = wait(1); check("다시 켜도 됨", r and "캐릭터: " in r[0][2], r)

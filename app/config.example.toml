@@ -8,6 +8,7 @@ allowed_ids = []          # 대화할 수 있는 텔레그램 사용자 번호. 
 
 [llm]
 # OpenAI 방식이면 무엇이든 돼요: Ollama http://127.0.0.1:11434/v1 · LM Studio http://127.0.0.1:1234/v1 · oMLX http://127.0.0.1:8000/v1
+# 인터넷 API(OpenAI·Gemini·OpenRouter·Groq)는 설정 화면에서 고르고 키를 넣으세요.
 base_url = "http://127.0.0.1:11434/v1"
 model = ""                # 비우면 서버의 첫 번째 모델
 temperature = 0.7

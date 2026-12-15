@@ -68,19 +68,25 @@ def api_allow(d):
     i = int(num(d.get("id"), 1, 10**15, "텔레그램 번호")); ids = [x for x in B.opt("user", "allowed_ids", []) if x != i]
     put_config({("user", "allowed_ids"): ids + ([i] if d.get("on", True) else [])})
     with B.LOCK: B.PENDING.pop(i, None)
+NET = ("https://api.openai.com/v1", "https://generativelanguage.googleapis.com/v1beta/openai", "https://openrouter.ai/api/v1", "https://api.groq.com/openai/v1")   # 열쇠가 꼭 필요한 인터넷 서버
 def url_of(d):
     u = text(d.get("base_url"), 300, "주소").rstrip("/")
     if not re.match(r"https?://[^\s/]+", u): raise Bad("AI 서버 주소는 http:// 로 시작해야 해요.")
     return u
 def api_models(d):
-    u = url_of(d); key = text(d.get("key"), 300) or (B.secrets().get("LLM_API_KEY") if u == B.opt("llm", "base_url", "").rstrip("/") else "")   # 저장된 열쇠를 다른 주소로 보내지 않음
+    u = url_of(d); net = any(u == x for x in NET); key = text(d.get("key"), 300) or (B.secrets().get("LLM_API_KEY") if u == B.opt("llm", "base_url", "").rstrip("/") else "") or ""   # 저장된 열쇠를 다른 주소로 보내지 않음
+    if net and not key: raise Bad("API 키를 먼저 넣어 주세요.")
+    if not key.isascii(): raise Bad("API 키에 쓸 수 없는 글자가 있어요. 다시 복사해 주세요.")
     try:
-        with urllib.request.urlopen(urllib.request.Request(u + "/models", headers={"Authorization": f"Bearer {key}"} if key else {}), timeout=6) as r: names = [m["id"] for m in json.load(r).get("data") or [] if not re.search(r"embed|bge-|rerank", m["id"], re.I)]   # 대화용이 아닌 모델은 뺌
-    except Exception: raise Bad("AI 서버에 연결하지 못했어요. 프로그램이 켜져 있는지, 주소가 맞는지 확인해 주세요.") from None
+        with urllib.request.urlopen(urllib.request.Request(u + "/models", headers=B.ai_head(key)), timeout=15 if net else 6) as r: names = [m["id"] for m in json.load(r).get("data") or [] if not re.search(r"embed|bge-|rerank|whisper|tts|dall-e|image|audio|realtime|transcribe|moderation|sora|veo|imagen|davinci|babbage", m["id"], re.I)]   # 대화용이 아닌 모델은 뺌
+    except urllib.error.HTTPError as e: raise Bad(B.ai_error(e.code, e.read(3000).decode("utf-8", "replace")) or f"AI 서버가 거절했어요 (오류 {e.code}).") from None
+    except Exception: raise Bad("인터넷 AI 서버에 연결하지 못했어요. 인터넷을 확인해 주세요." if net else "AI 서버에 연결하지 못했어요. 프로그램이 켜져 있는지, 주소가 맞는지 확인해 주세요.") from None
     if not names: raise Bad("연결은 됐는데 받아 둔 모델이 없어요. 먼저 모델을 내려받아 주세요.")
     return {"models": names}
 def api_llm(d):
-    u = url_of(d); key = text(d.get("key"), 300)
+    u = url_of(d); key = text(d.get("key"), 300); moved = u != B.opt("llm", "base_url", "").rstrip("/")   # 서버를 바꾸면 예전 열쇠는 지움
+    if u in NET and not key and (moved or not B.secrets().get("LLM_API_KEY")): raise Bad("API 키를 먼저 넣어 주세요.")
+    if moved and not key: put_secret("LLM_API_KEY", "")
     put_config({("llm", "base_url"): u, ("llm", "model"): text(d.get("model"), 200, "모델 이름"), ("llm", "temperature"): num(d.get("temperature", .7), 0, 2, "자유로움"), ("llm", "max_tokens"): int(num(d.get("max_tokens", 1500), 100, 32000, "답 길이 한도"))})
     if re.search(r"[^\x21-\x7e]", key): raise Bad("API 키에 쓸 수 없는 글자가 있어요. 다시 복사해 주세요.")
     if key or d.get("clear_key"): put_secret("LLM_API_KEY", key)

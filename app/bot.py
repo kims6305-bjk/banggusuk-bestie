@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""방구석 절친 — 내 컴퓨터의 AI 모델로 텔레그램에서 대화하는 캐릭터 친구들. 추가 설치 없음(파이썬 3.11+)."""
+"""방구석 절친 — 내 컴퓨터의 AI 모델이나 인터넷 API 로 텔레그램에서 대화하는 캐릭터 친구들. 추가 설치 없음(파이썬 3.11+)."""
 import sys
 if sys.version_info < (3, 11): sys.exit("파이썬 3.11 이상이 필요해요. https://www.python.org/downloads/ 에서 새로 설치한 뒤 다시 켜 주세요. (지금: %d.%d)" % sys.version_info[:2])
 import datetime, json, os, queue, random, re, shutil, threading, time, tomllib, urllib.error, urllib.request
@@ -72,19 +72,42 @@ def room(chat_id, group):
 
 # ---------- AI 모델 ----------
 def post(url, body, headers=None, timeout=60):
-    r = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **(headers or {})})
+    r = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "banggusuk-bestie", **(headers or {})})
     with urllib.request.urlopen(r, timeout=timeout) as f: return json.load(f)
+
+class AIError(RuntimeError): pass   # 사용자에게 그대로 보여 줘도 되는 AI 서버 오류
+def ai_head(key): return {"User-Agent": "banggusuk-bestie", **({"Authorization": f"Bearer {key}"} if key else {})}
+def ai_error(code, detail=""):
+    """인터넷 AI 서버가 거절한 까닭을 쉬운 말로. 모르는 오류면 빈 글."""
+    if code == 402 or "insufficient_quota" in detail: return "AI 서비스의 잔액이나 사용 한도가 부족해요. 그 회사 홈페이지에서 확인해 주세요."
+    if code in (401, 403) or code == 400 and "api key" in detail.lower(): return "API 키가 맞지 않아요. 설정 화면에서 다시 넣어 주세요."
+    if code == 429: return "AI 서비스의 사용 한도에 걸렸어요. 잠시 뒤에 다시 해 주세요."
+    if code == 404: return "AI 모델이나 서버 주소를 찾지 못했어요. 설정 화면에서 다시 골라 주세요."
+    return ""
+# 서버마다 받아 주는 값이 달라서, 거절(400·422)당하면 차례로 바꿔 보고 되는 방식을 기억함
+SHAPES = [lambda b, x: {**b, **x}, lambda b, x: {**b, **{k: v for k, v in x.items() if k != "chat_template_kwargs"}}, lambda b, x: b,
+          *[lambda b, x, r=r: {**{k: v for k, v in b.items() if k not in ("temperature", "max_tokens")}, "max_completion_tokens": b["max_tokens"], **r} for r in ({"reasoning_effort": "none"}, {"reasoning_effort": "low"}, {})]]
+SHAPE = {}
+def ask(base, head, body, extra):
+    at = (base, body["model"]); last = None
+    for i in range(SHAPE.get(at, 0), len(SHAPES)):
+        try: r = post(base + "/chat/completions", SHAPES[i](body, extra), head, opt("llm", "timeout", 180)); SHAPE[at] = i; return r
+        except urllib.error.HTTPError as e:
+            msg = ai_error(e.code, e.read(3000).decode("utf-8", "replace"))
+            if msg: raise AIError(msg) from None
+            if e.code not in (400, 422): raise
+            last = e
+    SHAPE.pop(at, None); raise last
 
 def llm(messages, **over):
     base = opt("llm", "base_url", "").rstrip("/"); key = secrets().get("LLM_API_KEY")
-    head = {"Authorization": f"Bearer {key}"} if key else {}
-    model = opt("llm", "model", "")
+    head = ai_head(key); model = opt("llm", "model", "")
     if not model:
         with urllib.request.urlopen(urllib.request.Request(base + "/models", headers=head), timeout=15) as f: models = json.load(f).get("data") or []
         if not models: raise RuntimeError("서버에 모델이 없어요")
         model = models[0]["id"]
-    body = {"model": model, "messages": messages, "temperature": opt("llm", "temperature", 0.7), "max_tokens": opt("llm", "max_tokens", 1500), **opt("llm", "extra", {}), **over}
-    c = post(base + "/chat/completions", body, head, opt("llm", "timeout", 180))["choices"][0]; text = c["message"].get("content") or ""
+    body = {"model": model, "messages": messages, "temperature": opt("llm", "temperature", 0.7), "max_tokens": opt("llm", "max_tokens", 1500), **over}
+    c = ask(base, head, body, opt("llm", "extra", {}))["choices"][0]; text = c["message"].get("content") or ""
     # '생각하는' 모델의 속생각이 답으로 나가지 않게: 생각 부분은 빼고, 중간에 끊긴 글은 통째로 버림
     if c.get("finish_reason") == "length": raise RuntimeError("답이 너무 길어 끊겼어요. 설정 화면의 'AI 모델'에서 답 길이 한도를 늘려 주세요")
     return re.sub(r"<think>.*?(</think>|$)", "", text.split("</think>")[-1], flags=re.S).strip()
@@ -222,7 +245,7 @@ def handle(bot, m):
             try: ok += bool(speak(k, cid, r))
             except Exception as e:
                 log(f"답장 실패: {type(e).__name__}: {e}")
-                if not ok: bot.say(cid, "⚠️ " + (str(e) if isinstance(e, RuntimeError) and "끊겼" in str(e) else "AI 모델에 연결하지 못했어요. 모델 서버가 켜져 있는지 확인해 주세요."))
+                if not ok: bot.say(cid, "⚠️ " + (str(e) if isinstance(e, AIError) or isinstance(e, RuntimeError) and "끊겼" in str(e) else "AI 모델에 연결하지 못했어요. 모델 서버가 켜져 있는지 확인해 주세요."))
                 break
         if ok and opt("chat", "remember", True) and r["since_note"] >= int(opt("chat", "remember_every", 10)): r["since_note"] = 0; take_notes(r)
 
