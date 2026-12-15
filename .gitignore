@@ -1,0 +1,10 @@
+# 비밀·개인 정보는 절대 올라가지 않게
+config.toml
+config.env
+*.env
+.env*
+data/
+*.log
+__pycache__/
+.venv/
+.DS_Store
